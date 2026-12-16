@@ -240,6 +240,39 @@ html, body {
 .version-num b { color: var(--green); font-size: 14px; }
 .version-meta { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
 
+/* 演示数据角标：附加在面板标题末尾，明确提示该区数据为模拟/演示，避免误导 */
+.demo-tag {
+  font-style: normal; font-size: 10px; font-weight: 500;
+  color: var(--orange); border: 1px solid var(--orange);
+  border-radius: 3px; padding: 0 4px; margin-left: 4px;
+  vertical-align: 1px; letter-spacing: 0;
+}
+
+/* 下发文件清单表格：右栏宽度有限，6 列紧凑排布，超宽由容器横向滚动 */
+.filelist-wrap {
+  max-height: 150px; overflow: auto;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.18);
+}
+.filelist {
+  width: 100%; border-collapse: collapse; font-size: 11px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.filelist th, .filelist td {
+  padding: 4px 5px; text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+/* 表头粘性定位：表格纵向滚动时列名保持可见 */
+.filelist th {
+  position: sticky; top: 0; z-index: 1;
+  background: rgba(10, 30, 60, 0.96); color: var(--cyan); font-weight: 600;
+}
+.filelist td { color: var(--text-sub); max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+/* 下发状态徽标：已下发绿色、未下发灰色（仅运营预览） */
+.badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; }
+.badge.on  { color: var(--green); background: rgba(52,211,153,0.14); border: 1px solid var(--green); }
+.badge.off { color: var(--text-sub); background: rgba(138,168,200,0.12); border: 1px solid var(--text-sub); }
+.filelist-empty { text-align: center; color: var(--text-sub); padding: 10px 4px; white-space: normal; }
+
 /* 更新说明列表 */
 .changelog { list-style: none; font-size: 12px; color: var(--text-sub); line-height: 1.7; }
 .changelog li::before { content: "▸ "; color: var(--cyan); }

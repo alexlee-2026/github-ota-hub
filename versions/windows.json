@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 2,
   "product": "Windows OTA 升级助手",
   "version": "1.1.0",
   "versionCode": 2,
@@ -17,5 +18,36 @@
     "size": 0,
     "sha256": ""
   },
-  "note": "size 与 sha256 在上传真实升级包后回填；演示阶段留空表示跳过校验。"
+  "files": [
+    {
+      "name": "OTAUpdater.exe",
+      "version": "1.1.0",
+      "target": "windows-exe",
+      "delivered": true,
+      "releaseDate": "2026-12-16",
+      "path": "releases/windows/OTAUpdater-1.1.0.exe",
+      "size": 0,
+      "sha256": "",
+      "replace": "self",
+      "changelog": [
+        "修复网络超时导致的界面卡死问题",
+        "新增下发文件清单与在线升级弹窗"
+      ]
+    },
+    {
+      "name": "n32g457_app_1.0.1.bin",
+      "version": "1.0.1",
+      "target": "firmware-mcu",
+      "delivered": false,
+      "releaseDate": "2026-12-16",
+      "path": "releases/firmware/n32g457_app_1.0.1.bin",
+      "size": 0,
+      "sha256": "",
+      "replace": "android-relay",
+      "changelog": [
+        "修复串口升级偶发校验失败"
+      ]
+    }
+  ],
+  "note": "schemaVersion=2 新增 files 数组，每项是一个可独立下发的文件单元；旧客户端不识别新字段，仍按根 version/package 工作。size/sha256 本轮保持 0/空串表示演示模式跳过校验，发布真实包后回填。固件项 delivered=false、target=firmware-mcu、replace=android-relay，Windows 端只提示需经安卓 OTG 中转，不进入下载替换流程。"
 }

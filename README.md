@@ -1,36 +1,37 @@
-# OTA 升级监控中心 · GitHub 云端托管演示
+# github-ota-hub / repo-staging
 
-本项目演示"用 GitHub 作为云端服务器"的完整链路：GitHub Pages 托管科技感大屏，
-仓库同时托管 Windows 上位机升级包与 N32G457 固件版本数据，供各端在线检查与下载升级。
+## 目录职责
 
-## 仓库结构
+待推送到 GitHub 仓库的静态站点源：科技感大屏 index.html + 深色样式 + 版本数据 JSON，推送后由 Pages 对外发布。
 
+## 当前进展
+
+  - [x] 大屏主页 index.html（零外部依赖）
+  - [x] 版本数据契约 windows.json / firmware.json
+  - [x] 网页与数据已推送，外网实测 200
+  - [ ] 填充升级包 SHA256
+
+## 产出清单
+
+- index.html — 大屏主页
+- css/style.css — 深色科技风样式
+- js/dashboard.js — 时钟/雷达/趋势/版本加载
+- versions/windows.json / firmware.json — 版本清单
+- releases/windows/、releases/firmware/ — 升级包目录
+
+## 流程图
+
+```mermaid
+flowchart LR
+  A[修改 repo-staging 源文件] --> B[push_to_github.py 推送 main]
+  B --> C[Pages 自动重新发布]
+  C --> D[大屏刷新显示新版本]
 ```
-index.html                  大屏主页（GitHub Pages 入口）
-css/style.css               深色科技风样式（零外部依赖）
-js/dashboard.js             时钟、雷达、趋势图、版本加载脚本
-versions/windows.json       Windows 上位机版本清单
-versions/firmware.json      N32G457 固件版本清单
-releases/windows/           Windows 升级包存放目录
-releases/firmware/          固件二进制存放目录
-```
 
-## 在线访问
+## 移植 / 迁移记录
 
-GitHub Pages 地址：`https://alexlee-2026.github.io/github-ota-hub/`
+| 来源 | 目标 | 状态 | 说明 |
+| --- | --- | --- | --- |
+（无外部迁移；本地源 → GitHub 仓库 main 分支 → Pages 发布）
 
-## 版本数据契约
-
-版本 JSON 由各端读取，字段说明：
-
-- `version`：语义化版本号，如 `1.1.0`
-- `versionCode`：整数版本号，便于程序比较大小
-- `releaseDate`：发布日期
-- `changelog`：更新说明数组
-- `package.path`：升级包在仓库内的相对路径
-- `package.sha256`：升级包校验值，留空表示演示阶段跳过校验
-
-## 更新网页与版本
-
-修改 `repo-staging` 中对应文件后推送到 main 分支即可；
-Pages 会自动重新发布，版本 JSON 变更后大屏刷新即显示新版本号。
+> 最后更新：2026-12-16 — 按现行规范补齐内容（无损整改，仅改文档）

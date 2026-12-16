@@ -40,9 +40,9 @@
 
     <!-- 主体三栏布局：左统计 / 中可视化 / 右版本 -->
     <main class="main-grid">
-      <!-- 左栏：关键指标卡片 -->
+      <!-- 左栏：关键指标卡片（设备数/成功率为演示模拟数据，非真实统计） -->
       <aside class="panel left-panel">
-        <div class="panel-title"><span>运行概览</span><em>OVERVIEW</em></div>
+        <div class="panel-title"><span>运行概览 <i class="demo-tag" title="演示模拟数据，非真实统计">演示</i></span><em>总览</em></div>
         <div class="stat-grid">
           <div class="stat-card">
             <div class="stat-label">接入设备总数</div>
@@ -66,11 +66,11 @@
           </div>
         </div>
 
-        <div class="panel-title sub"><span>升级成功率趋势</span><em>TREND</em></div>
+        <div class="panel-title sub"><span>升级成功率趋势</span><em>趋势</em></div>
         <!-- 折线图画布：由 dashboard.js 用 Canvas 2D 绘制 -->
         <canvas id="trendChart" class="trend-canvas" width="360" height="150"></canvas>
 
-        <div class="panel-title sub"><span>设备分布</span><em>DISTRIBUTION</em></div>
+        <div class="panel-title sub"><span>设备分布</span><em>分布</em></div>
         <div class="bar-list" id="barList">
           <div class="bar-row"><span>Windows 上位机</span><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div><b>72</b></div>
           <div class="bar-row"><span>N32G457 终端</span><div class="bar-track"><div class="bar-fill cyan" style="width:56%"></div></div><b>56</b></div>
@@ -79,7 +79,7 @@
 
       <!-- 中栏：雷达扫描可视化 -->
       <section class="panel center-panel">
-        <div class="panel-title"><span>固件分发雷达</span><em>RADAR</em></div>
+        <div class="panel-title"><span>固件分发雷达</span><em>雷达</em></div>
         <!-- 雷达：CSS 动画绘制的同心圆 + 扫描扇形，表示对终端的在线巡检 -->
         <div class="radar-wrap">
           <div class="radar">
@@ -94,7 +94,7 @@
           <div class="radar-caption">巡检中 · 覆盖全部在线节点</div>
         </div>
         <div class="center-stats">
-          <div><span>固件版本</span><b id="midFwVer">v1.0.0</b></div>
+          <div><span>固件版本</span><b id="midFwVer">1.0.0</b></div>
           <div><span>客户端版本</span><b id="midWinVer">1.0.0</b></div>
           <div><span>云端数据源</span><b>GitHub</b></div>
         </div>
@@ -102,10 +102,10 @@
 
       <!-- 右栏：版本信息与升级日志 -->
       <aside class="panel right-panel">
-        <div class="panel-title"><span>版本信息</span><em>VERSIONS</em></div>
+        <div class="panel-title"><span>版本信息</span><em>版本</em></div>
         <!-- Windows 客户端版本卡片：数据来自 versions/windows.json -->
         <div class="version-card">
-          <div class="version-icon win" aria-hidden="true">W</div>
+          <div class="version-icon win" aria-hidden="true">上</div>
           <div class="version-info">
             <div class="version-name">Windows 升级助手</div>
             <div class="version-num">当前版本 <b id="winVersion">读取中...</b></div>
@@ -114,7 +114,7 @@
         </div>
         <!-- 固件版本卡片：数据来自 versions/firmware.json -->
         <div class="version-card">
-          <div class="version-icon mcu" aria-hidden="true">M</div>
+          <div class="version-icon mcu" aria-hidden="true">固</div>
           <div class="version-info">
             <div class="version-name">N32G457 固件</div>
             <div class="version-num">当前版本 <b id="fwVersion">读取中...</b></div>
@@ -122,12 +122,25 @@
           </div>
         </div>
 
-        <div class="panel-title sub"><span>更新说明</span><em>CHANGELOG</em></div>
+        <!-- 下发文件清单：展示云端每个可独立下发的文件单元，含未下发项供运营预览 -->
+        <div class="panel-title sub"><span>下发文件清单 <i class="demo-tag" title="本轮未回填校验值，展示为演示数据">演示</i></span><em>文件</em></div>
+        <div class="filelist-wrap">
+          <table class="filelist" id="fileList">
+            <thead>
+              <tr><th>文件名</th><th>版本</th><th>适用目标</th><th>下发状态</th><th>大小</th><th>发布时间</th></tr>
+            </thead>
+            <tbody id="fileListBody">
+              <tr><td colspan="6" class="filelist-empty">正在从云端读取文件清单...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-title sub"><span>更新说明</span><em>说明</em></div>
         <ul class="changelog" id="changelog">
           <li>正在从云端读取更新说明...</li>
         </ul>
 
-        <div class="panel-title sub"><span>实时升级日志</span><em>LOG</em></div>
+        <div class="panel-title sub"><span>实时升级日志 <i class="demo-tag" title="日志为演示模拟数据，非真实设备上报">演示</i></span><em>日志</em></div>
         <div class="log-box" id="logBox"></div>
       </aside>
     </main>
@@ -135,7 +148,7 @@
     <!-- 底部状态栏 -->
     <footer class="foot-bar">
       <span>数据源：<b>github.com/alexlee-2026/github-ota-hub</b></span>
-      <span>本页面为在线升级演示大屏 · 数据由 GitHub 仓库托管</span>
+      <span>演示大屏 · 设备数与日志为模拟数据 · 升级包未配置校验值（演示模式，跳过校验）</span>
     </footer>
   </div>
 
