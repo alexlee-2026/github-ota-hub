@@ -38,6 +38,8 @@
       </div>
       <div class="top-right">
         <span id="dataSourceBadge" class="status-badge pending">数据通道读取中</span>
+        <!-- 单机演示边界声明：静态副标注，明确“仅本机、服务端汇总未接入”，不含任何汇总数字；无 id，脚本不改写 -->
+        <span class="demo-boundary-note" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:260px;font-size:11px;line-height:1.25;color:var(--text-sub);opacity:0.72;white-space:normal;">当前仅本机 · 服务端汇总未接入<small style="font-size:10px;opacity:0.85;">客户端版本来自本机上报文件，非多设备云端汇总</small></span>
         <span id="clock" class="clock">----/--/-- --:--:--</span>
       </div>
     </header>
