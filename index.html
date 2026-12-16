@@ -1,157 +1,196 @@
 <!DOCTYPE html>
 <!--
-  模块总览：OTA 升级监控中心大屏主页（部署于 GitHub Pages）。
+  模块总览：OTA 升级监控中心大屏主页（部署于 GitHub Pages / 本地自洽站点）。
 
   设计取舍：
-    1. 纯原生 HTML/CSS/JS，不依赖任何外部 CDN——GitHub Pages 在国内访问时 CDN 可能超时，
-       零依赖可保证外网打开即有内容，不会出现空白页。
-    2. 版本号等动态数据通过 fetch 读取仓库内 versions/*.json，实现"网页更新"与"升级数据"同源：
-       只需在 GitHub 上改 JSON 并提交，大屏显示的版本号随之刷新。
-    3. 所有可见文本均为简体中文，符合交付规范。
-
-  副作用：页面加载时会向 versions/ 目录发起两次只读 GET 请求。
+    1. 纯原生 HTML/CSS/JS，不依赖任何外部 CDN——GitHub Pages 国内访问时 CDN 可能超时，
+       零依赖保证外网/离线打开都有内容，不会出现空白页；
+    2. 三条数据通道：versions/windows.json（上位机云端清单）、versions/firmware.json（固件云端清单）、
+       state/ota_client_state.json（客户端实际上报状态，运行期产物，本地服务提供）；
+    3. 网络不可读时回退到页面内嵌的四段快照；客户端状态快照固定为 offline 占位，
+       真实状态始终由网络请求实时覆盖，绝不把运行期数据写死进页面；
+    4. 布局为顶部 6 指标 + 中部四象限（上位机/固件 × 云端/客户端）+ 底部真实日志；
+       固件客户端无上报通道，版本/设备数/成功率统一显示“待上报”，不伪造数据；
+    5. 所有来自 JSON 的文本由 JS 用 createElement + textContent 写入，禁止 innerHTML 拼接，防注入；
+    6. 底部 SNAPSHOT_BEGIN/END 标记块由 windows-updater/build_embedded_snapshot.py 生成，
+       请勿手工编辑；改了 versions/*.json 或页面结构后必须重新运行该脚本。
 -->
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <!-- 移动端与不同分辨率适配：按设备宽度渲染，禁止缩放由用户控制 -->
+  <!-- 移动端与不同分辨率适配：按设备宽度渲染，缩放交给用户 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OTA 升级监控中心</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- 背景层：网格与扫描线，纯 CSS 绘制，不截屏、不依赖图片资源 -->
+  <!-- 背景层：网格与扫描线，纯 CSS 绘制，不依赖图片资源 -->
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-scan" aria-hidden="true"></div>
 
   <div class="dashboard">
-    <!-- 顶部标题栏：系统名称、运行状态、实时时钟 -->
+    <!-- 顶栏：系统名称、数据源徽标与实时时钟 -->
     <header class="top-bar">
       <div class="top-left">
         <span class="logo-dot" aria-hidden="true"></span>
         <h1>OTA 升级监控中心</h1>
-        <span class="subtitle">Windows 上位机 · N32G457 固件 · GitHub 云端托管</span>
+        <span class="subtitle">Windows 上位机 · N32G457 固件 · 云端/客户端四象限监控</span>
       </div>
       <div class="top-right">
-        <span class="status-badge"><i class="pulse" aria-hidden="true"></i>系统在线</span>
+        <span id="dataSourceBadge" class="status-badge pending">数据通道读取中</span>
         <span id="clock" class="clock">----/--/-- --:--:--</span>
       </div>
     </header>
 
-    <!-- 主体三栏布局：左统计 / 中可视化 / 右版本 -->
-    <main class="main-grid">
-      <!-- 左栏：关键指标卡片（设备数/成功率为演示模拟数据，非真实统计） -->
-      <aside class="panel left-panel">
-        <div class="panel-title"><span>运行概览 <i class="demo-tag" title="演示模拟数据，非真实统计">演示</i></span><em>总览</em></div>
-        <div class="stat-grid">
-          <div class="stat-card">
-            <div class="stat-label">接入设备总数</div>
-            <div class="stat-value" id="statDevices">128</div>
-            <div class="stat-unit">台</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">在线设备</div>
-            <div class="stat-value cyan" id="statOnline">116</div>
-            <div class="stat-unit">台</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">升级成功率</div>
-            <div class="stat-value green" id="statRate">98.6</div>
-            <div class="stat-unit">%</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">今日升级次数</div>
-            <div class="stat-value orange" id="statCount">37</div>
-            <div class="stat-unit">次</div>
-          </div>
-        </div>
+    <!-- 顶部 6 个指标卡：云端版本 / 客户端版本 / 在线设备 / 升级成功率 -->
+    <section class="kpi-strip" aria-label="关键指标">
+      <div class="kpi-card"><span>上位机云端版本</span><b id="kpiWinCloud" class="kpi-value is-pending">读取中</b></div>
+      <div class="kpi-card">
+        <span>上位机客户端版本</span><b id="kpiWinClient" class="kpi-value is-pending">读取中</b>
+        <span id="skipBadge" class="skip-badge" hidden></span>
+      </div>
+      <div class="kpi-card"><span>固件云端版本</span><b id="kpiFwCloud" class="kpi-value is-pending">读取中</b></div>
+      <div class="kpi-card"><span>固件客户端版本</span><b id="kpiFwClient" class="kpi-value is-pending">待上报</b></div>
+      <div class="kpi-card"><span>在线设备数</span><b id="kpiOnline" class="kpi-value is-pending">待上报</b></div>
+      <div class="kpi-card">
+        <span>升级成功率</span><b id="kpiSuccessRate" class="kpi-value is-pending">待上报</b>
+        <small class="kpi-note">本机联调口径，跳过不计失败</small>
+      </div>
+    </section>
 
-        <div class="panel-title sub"><span>升级成功率趋势</span><em>趋势</em></div>
-        <!-- 折线图画布：由 dashboard.js 用 Canvas 2D 绘制 -->
-        <canvas id="trendChart" class="trend-canvas" width="360" height="150"></canvas>
-
-        <div class="panel-title sub"><span>设备分布</span><em>分布</em></div>
-        <div class="bar-list" id="barList">
-          <div class="bar-row"><span>Windows 上位机</span><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div><b>72</b></div>
-          <div class="bar-row"><span>N32G457 终端</span><div class="bar-track"><div class="bar-fill cyan" style="width:56%"></div></div><b>56</b></div>
+    <!-- 中部四象限：上位机/固件 × 云端/客户端 -->
+    <main class="quad-grid" aria-label="四象限监控">
+      <!-- 象限一：上位机 · 云端（真实云端文件清单） -->
+      <section class="panel quad q-win-cloud">
+        <div class="panel-title"><span>上位机 · 云端</span><span id="winCloudSource" class="quad-source">读取中</span></div>
+        <div class="dense-overview dense-compact">
+          <span>版本 <b id="cloudWinVersion">读取中</b></span>
+          <span class="field-secondary">versionCode <b id="cloudWinVersionCode">读取中</b></span>
+          <span>发布日期 <b id="cloudWinReleaseDate">读取中</b></span>
+          <span class="field-secondary">schemaVersion <b id="cloudWinSchemaVersion">读取中</b></span>
+          <span>完整性 <b id="integrityBadge" class="integrity-badge">校验状态读取中</b></span>
         </div>
-      </aside>
-
-      <!-- 中栏：雷达扫描可视化 -->
-      <section class="panel center-panel">
-        <div class="panel-title"><span>固件分发雷达</span><em>雷达</em></div>
-        <!-- 雷达：CSS 动画绘制的同心圆 + 扫描扇形，表示对终端的在线巡检 -->
-        <div class="radar-wrap">
-          <div class="radar">
-            <div class="radar-ring r1"></div>
-            <div class="radar-ring r2"></div>
-            <div class="radar-ring r3"></div>
-            <div class="radar-sweep" aria-hidden="true"></div>
-            <div class="radar-core" aria-hidden="true"></div>
-            <!-- 随机分布的"终端节点"，由 JS 生成 -->
-            <div id="radarNodes"></div>
-          </div>
-          <div class="radar-caption">巡检中 · 覆盖全部在线节点</div>
-        </div>
-        <div class="center-stats">
-          <div><span>固件版本</span><b id="midFwVer">1.0.0</b></div>
-          <div><span>客户端版本</span><b id="midWinVer">1.0.0</b></div>
-          <div><span>云端数据源</span><b>GitHub</b></div>
-        </div>
-      </section>
-
-      <!-- 右栏：版本信息与升级日志 -->
-      <aside class="panel right-panel">
-        <div class="panel-title"><span>版本信息</span><em>版本</em></div>
-        <!-- Windows 客户端版本卡片：数据来自 versions/windows.json -->
-        <div class="version-card">
-          <div class="version-icon win" aria-hidden="true">上</div>
-          <div class="version-info">
-            <div class="version-name">Windows 升级助手</div>
-            <div class="version-num">当前版本 <b id="winVersion">读取中...</b></div>
-            <div class="version-meta" id="winDate">发布日期 --</div>
-          </div>
-        </div>
-        <!-- 固件版本卡片：数据来自 versions/firmware.json -->
-        <div class="version-card">
-          <div class="version-icon mcu" aria-hidden="true">固</div>
-          <div class="version-info">
-            <div class="version-name">N32G457 固件</div>
-            <div class="version-num">当前版本 <b id="fwVersion">读取中...</b></div>
-            <div class="version-meta" id="fwDate">发布日期 --</div>
-          </div>
-        </div>
-
-        <!-- 下发文件清单：展示云端每个可独立下发的文件单元，含未下发项供运营预览 -->
-        <div class="panel-title sub"><span>下发文件清单 <i class="demo-tag" title="本轮未回填校验值，展示为演示数据">演示</i></span><em>文件</em></div>
-        <div class="filelist-wrap">
-          <table class="filelist" id="fileList">
-            <thead>
-              <tr><th>文件名</th><th>版本</th><th>适用目标</th><th>下发状态</th><th>大小</th><th>发布时间</th></tr>
-            </thead>
+        <div class="panel-title sub"><span>云端文件清单</span></div>
+        <div class="client-file-wrap">
+          <table id="fileList" class="client-file-table compact-table">
+            <thead><tr><th>文件名</th><th>版本</th><th>适用目标</th><th>下发状态</th><th>大小</th><th>sha256</th></tr></thead>
             <tbody id="fileListBody">
-              <tr><td colspan="6" class="filelist-empty">正在从云端读取文件清单...</td></tr>
+              <tr><td colspan="6" class="table-empty">正在从云端读取文件清单...</td></tr>
             </tbody>
           </table>
         </div>
+        <div class="panel-title sub"><span>更新说明</span></div>
+        <ul class="changelog" id="changelog"><li>正在从云端读取更新说明...</li></ul>
+      </section>
 
-        <div class="panel-title sub"><span>更新说明</span><em>说明</em></div>
-        <ul class="changelog" id="changelog">
-          <li>正在从云端读取更新说明...</li>
-        </ul>
+      <!-- 象限二：上位机 · 客户端（客户端实际上报状态 + 客户端文件清单） -->
+      <section class="panel quad q-win-client">
+        <div class="panel-title"><span>上位机 · 客户端</span><span id="winClientSource" class="quad-source">读取中</span></div>
+        <div class="dense-overview">
+          <span>客户端版本 <b id="clientVersion">读取中</b><span id="clientSkipBadge" class="skip-badge" hidden></span></span>
+          <span>状态 <b id="clientStatus">读取中</b></span>
+          <span>跳过版本 <b id="clientSkipped">--</b></span>
+          <span>最近检查 <b id="clientLastCheck">--</b></span>
+          <span>尝试/成功 <b id="clientAttempts">--</b></span>
+          <span>更新时间 <b id="clientUpdatedAt">--</b></span>
+        </div>
+        <div class="panel-title sub"><span>客户端文件清单</span></div>
+        <div class="client-file-wrap">
+          <table id="clientFileList" class="client-file-table compact-table client-state-table">
+            <thead><tr><th>文件名</th><th>客户端版本</th><th>云端版本</th><th>升级状态</th><th>跳过版本</th><th>最近检查</th></tr></thead>
+            <tbody id="clientFileListBody">
+              <tr><td colspan="6" class="table-empty">正在读取客户端状态...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-title sub"><span>检查链路说明</span></div>
+        <div class="note-block">
+          <ul class="note-list">
+            <li>状态来自本机 ota_client_state.json 上报，非云端推测值。</li>
+            <li>启动后 800ms 首查，随后按 30 秒周期轮询。</li>
+            <li>手动检查绕过跳过与静默窗口，立即核对版本。</li>
+            <li>稍后提醒 N 分钟到期后自动恢复检查。</li>
+          </ul>
+        </div>
+      </section>
 
-        <div class="panel-title sub"><span>实时升级日志 <i class="demo-tag" title="日志为演示模拟数据，非真实设备上报">演示</i></span><em>日志</em></div>
-        <div class="log-box" id="logBox"></div>
-      </aside>
+      <!-- 象限三：固件 · 云端 -->
+      <section class="panel quad q-fw-cloud">
+        <div class="panel-title"><span>固件 · 云端</span><span id="fwCloudSource" class="quad-source">读取中</span></div>
+        <div class="dense-overview dense-compact fw-overview">
+          <span>固件版本 <b id="cloudFwVersion">读取中</b></span>
+          <span>版本卡片 <b id="fwVersion">读取中</b></span>
+          <span>适用芯片 <b id="fwChip">读取中</b></span>
+          <span>发布日期 <b id="cloudFwReleaseDate">读取中</b></span>
+          <span class="field-secondary">卡片日期 <b id="fwDate">--</b></span>
+          <span class="field-secondary">schemaVersion <b id="cloudFwSchemaVersion">读取中</b></span>
+        </div>
+        <div class="panel-title sub"><span>云端文件及版本号</span></div>
+        <div class="cloud-table-wrap">
+          <table id="cloudManifestTable" class="cloud-table compact-table">
+            <thead><tr><th>来源清单</th><th>清单版本</th><th>文件名</th><th>文件版本</th></tr></thead>
+            <tbody id="cloudManifestBody">
+              <tr><td colspan="4" class="table-empty">读取中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 象限四：固件 · 客户端（无上报通道，明确待上报） -->
+      <section class="panel quad q-fw-client">
+        <div class="panel-title"><span>固件 · 客户端</span><span class="quad-source">待上报</span></div>
+        <div class="fw-pending">待上报（安卓中转未接入）</div>
+        <div class="dense-overview dense-compact">
+          <span>固件客户端版本 <b>待上报</b></span>
+          <span>在线设备数 <b>待上报</b></span>
+          <span>升级成功率 <b>待上报</b></span>
+        </div>
+        <p class="fw-hint">安卓中转通道接入前，固件侧不展示任何推测版本或统计值。</p>
+        <div class="panel-title sub"><span>接入清单与待上报原因</span></div>
+        <div class="note-block fw-intake-note">
+          <ul class="note-list">
+            <li>固件经安卓 OTG 中转，由 APP 串口分包交给 N32G457 的 IAP 引导程序。</li>
+            <li>中转 APP 尚未接入状态上报通道，故版本/在线设备数/成功率三项待上报。</li>
+            <li>通道接入后自动补齐固件客户端版本、在线设备数与升级成功率。</li>
+          </ul>
+        </div>
+      </section>
     </main>
 
-    <!-- 底部状态栏 -->
+    <!-- 底部真实日志：全部基于实际读取到的 JSON 字段生成；右侧巡检雷达为装饰图形 + 真实本机状态 -->
+    <section class="panel log-panel">
+      <div class="panel-title"><span>实时升级日志</span></div>
+      <div class="log-split">
+        <div class="log-box" id="logBox"></div>
+        <!-- 巡检雷达：同心圆与扫描扇形为纯 CSS 装饰；唯一节点代表本机，状态取自真实上报 -->
+        <aside class="patrol-radar" aria-label="巡检雷达（装饰视图）">
+          <div class="radar" id="radar" aria-hidden="true">
+            <span class="radar-ring"></span>
+            <span class="radar-ring"></span>
+            <span class="radar-ring"></span>
+            <span class="radar-sweep"></span>
+            <span class="radar-core"></span>
+            <span class="radar-node" id="radarNode"></span>
+          </div>
+          <div class="radar-caption" id="radarCaption">装饰视图 · 待上报</div>
+          <div class="radar-detail" id="radarDetail">本机客户端未连接</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 底栏：数据源与快照时间（由脚本按当前通道改写 id=snapshotNote 的文本） -->
     <footer class="foot-bar">
-      <span>数据源：<b>github.com/alexlee-2026/github-ota-hub</b></span>
-      <span>演示大屏 · 设备数与日志为模拟数据 · 升级包未配置校验值（演示模式，跳过校验）</span>
+      <span>数据源 <b>github.com/alexlee-2026/github-ota-hub</b></span>
+      <span id="snapshotNote">数据源 versions/*.json</span>
     </footer>
   </div>
 
-  <script src="js/dashboard.js"></script>
+<!-- SNAPSHOT_BEGIN 内嵌清单快照（由 windows-updater/build_embedded_snapshot.py 生成，请勿手工编辑） -->
+<script type="application/json" id="embedded-windows-manifest">{"schemaVersion":2,"product":"Windows OTA 升级助手","version":"1.2.0","versionCode":3,"releaseDate":"2026-12-16","mandatory":false,"minVersion":"1.0.0","changelog":["发布真实升级包 1.2.0，启用大小与 SHA-256 强制校验","新增在线检查版本与一键升级功能","升级过程显示进度与校验结果","优化版本号显示与界面中文文案","修复网络超时导致的界面卡死问题"],"package":{"name":"OTAUpdater-1.2.0.exe","path":"releases/windows/OTAUpdater-1.2.0.exe","size":68608,"sha256":"8e2e36a43af5c7ce966f919bd46b5a8ba0439bfe1d42cb0aff14b87fff7e8f94"},"files":[{"name":"OTAUpdater.exe","version":"1.2.0","target":"windows-exe","delivered":true,"releaseDate":"2026-12-16","path":"releases/windows/OTAUpdater-1.2.0.exe","size":68608,"sha256":"8e2e36a43af5c7ce966f919bd46b5a8ba0439bfe1d42cb0aff14b87fff7e8f94","replace":"self","changelog":["真实包回填：大小 68608 字节，SHA-256 已配置","修复网络超时导致的界面卡死问题","新增下发文件清单与在线升级弹窗"]},{"name":"n32g457_app_1.0.1.bin","version":"1.0.1","target":"firmware-mcu","delivered":false,"releaseDate":"2026-12-16","path":"releases/firmware/n32g457_app_1.0.1.bin","size":0,"sha256":"","replace":"android-relay","changelog":["修复串口升级偶发校验失败"]}],"note":"schemaVersion=2；package 与 files[] 的 windows-exe 项已按真实升级包回填 size/sha256，客户端将执行强制大小与 SHA-256 校验（不再跳过）。固件项 delivered=false、target=firmware-mcu、replace=android-relay，需安卓 OTG 中转，size/sha256 仍为空（待真实固件包发布后回填）。低版本\u6f14\u793a客户端版本 1.1.0，用于验证检查更新与自升级链路。"}</script>
+<script type="application/json" id="embedded-firmware-manifest">{"schemaVersion":2,"product":"N32G457 终端固件","version":"1.0.1","versionCode":2,"releaseDate":"2026-12-16","mandatory":false,"minVersion":"1.0.0","chip":"N32G457REL7","changelog":["修复串口升级偶发校验失败问题","优化 IAP 跳转前的关闭中断流程","新增版本号回读指令"],"package":{"name":"n32g457_app_1.0.1.bin","path":"releases/firmware/n32g457_app_1.0.1.bin","size":0,"sha256":""},"files":[{"name":"n32g457_app_1.0.1.bin","version":"1.0.1","target":"firmware-mcu","delivered":false,"releaseDate":"2026-12-16","path":"releases/firmware/n32g457_app_1.0.1.bin","size":0,"sha256":"","replace":"android-relay","changelog":["修复串口升级偶发校验失败"]}],"note":"固件为二进制 bin，安卓端下载后通过串口分包发送给 N32G457 的 IAP 引导程序。schemaVersion=2 新增 files 数组；固件项 delivered=false、target=firmware-mcu、replace=android-relay，标注需安卓 OTG 中转。size/sha256 本轮保持 0/空串表示\u6f14\u793a模式跳过校验，发布真实包后回填。保留根 version/package 兼容旧安卓客户端的极简解析器。"}</script>
+<script type="application/json" id="embedded-manifest-meta">{"generatedAt":"2026-12-16T22:26","source":["versions/windows.json","versions/firmware.json"],"sha256":{"windows":"2f21c685f5af9e0794a9e43b126007a4e11af310f26a699d545c27584de92aa1","firmware":"9bcc710b7e16def2571967271cae6cf8ae01f324f365e68d322c1c2dd3817208"}}</script>
+<script type="application/json" id="embedded-client-state-manifest">{"schemaVersion":1,"status":"offline","deviceId":"","clientVersion":"","cloudVersion":"","skippedVersion":"","skipTime":"","snoozeUntil":"","lastCheckAt":"","upgradeAttempts":0,"upgradeSuccesses":0,"updatedAt":""}</script>
+<!-- SNAPSHOT_END -->
+<script src="js/dashboard.js"></script>
 </body>
 </html>

@@ -1,12 +1,13 @@
 /*
-  模块总览：大屏样式表——深色科技风视觉。
+  模块总览：大屏样式表——深色科技风，顶部 6 指标 + 中部四象限 + 底部日志。
 
   设计取舍：
-    1. 全部图形（网格、扫描线、雷达、光晕）用 CSS 绘制，避免外部图片/CDN，
-       保证 GitHub Pages 上零依赖即可呈现科技感。
-    2. 使用 CSS 变量集中管理主题色，便于一键换肤；颜色均为深色系，
-       前景文字与背景成对设置，保证在浅色/深色系统主题下都可读（页面自身固定深色背景）。
-    3. 中文注释说明每处"为什么"：动画用 transform/opacity 而非布局属性，避免重排卡顿。
+    1. 全部图形（网格、扫描线、光晕）用 CSS 绘制，不依赖外部图片/CDN，
+       保证 GitHub Pages 或本地 file:// 打开时零依赖呈现科技感；
+    2. 四象限用 2×2 栅格，窄屏自动堆叠为单列；表格容器独立滚动，不撑破栅格；
+    3. 使用 CSS 变量集中管理主题色，前景文字与背景成对设置；
+    4. 动画只改 transform/opacity，避免重排卡顿；
+    5. 跳过徽标用暖色强调，避免与正常版本数字混淆。
 */
 
 /* 主题变量：青/橙/绿三色强调，背景为深蓝黑 */
@@ -17,13 +18,16 @@
   --cyan: #22d3ee;
   --green: #34d399;
   --orange: #fbbf24;
+  --red: #f87171;
   --text-main: #e6f1ff;
   --text-sub: #8aa8c8;
+  --text-faint: #6d8aa8;
   --title-bg: linear-gradient(90deg, rgba(34, 211, 238, 0.18), rgba(34, 211, 238, 0));
 }
 
 /* 基础重置：让盒子尺寸包含内边距与边框，布局计算更直观 */
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 
 html, body {
   width: 100%;
@@ -32,7 +36,8 @@ html, body {
   color: var(--text-main);
   /* 大屏字体栈：优先中文黑体，保证中文显示清晰 */
   font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
-  overflow: hidden;
+  /* 矮窗口兜底：真实滚动容器是 .dashboard；这里放开以便极端矮屏仍能滚到底栏 */
+  overflow: auto;
 }
 
 /* 背景网格：用线性渐变画出细网格，营造数据空间感 */
@@ -43,7 +48,7 @@ html, body {
     linear-gradient(rgba(64, 158, 255, 0.06) 1px, transparent 1px),
     linear-gradient(90deg, rgba(64, 158, 255, 0.06) 1px, transparent 1px);
   background-size: 40px 40px;
-  pointer-events: none; /* 纯装饰层不拦截鼠标事件 */
+  pointer-events: none;
   z-index: 0;
 }
 
@@ -62,7 +67,7 @@ html, body {
   to { background-position: 0 100vh; }
 }
 
-/* 主容器：上下分布（标题栏 / 主体 / 底栏），占满视口 */
+/* 主容器：标题栏 / 指标 / 四象限 / 日志 / 底栏，占满视口 */
 .dashboard {
   position: relative;
   z-index: 1;
@@ -70,236 +75,433 @@ html, body {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 12px 18px;
-  gap: 12px;
+  padding: 10px 16px;
+  gap: 10px;
+  /* 问题1修复：窗口变矮、子项撑到 min-height 之和以上时允许纵向滚动，
+     日志区与底栏不再被 body overflow:hidden 硬裁掉 */
+  min-height: 100%;
+  overflow-y: auto;
 }
 
-/* 顶部标题栏：左右分组 */
+/* 顶部标题栏：左右分组，右侧徽标由脚本切换实时/快照配色 */
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 62px;
-  padding: 0 20px;
+  height: 56px;
+  flex: none;
+  padding: 0 18px;
   background: var(--title-bg);
   border: 1px solid var(--line);
   border-left: 3px solid var(--cyan);
 }
-.top-left { display: flex; align-items: center; gap: 14px; }
-.top-left h1 { font-size: 24px; letter-spacing: 2px; font-weight: 700; }
+.top-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.top-left h1 { font-size: 22px; letter-spacing: 2px; font-weight: 700; white-space: nowrap; }
 .logo-dot {
-  width: 12px; height: 12px; border-radius: 50%;
+  width: 11px; height: 11px; border-radius: 50%;
   background: var(--cyan);
-  box-shadow: 0 0 12px var(--cyan); /* 发光点，科技感点睛 */
+  box-shadow: 0 0 12px var(--cyan);
+  flex: none;
 }
-.subtitle { color: var(--text-sub); font-size: 13px; }
-.top-right { display: flex; align-items: center; gap: 20px; }
+.subtitle { color: var(--text-sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-right { display: flex; align-items: center; gap: 18px; flex: none; }
 .status-badge {
   display: inline-flex; align-items: center; gap: 8px;
-  color: var(--green); font-size: 13px;
+  font-size: 12px; color: var(--text-sub); white-space: nowrap;
 }
-.pulse {
-  width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-  animation: pulse 1.6s ease-in-out infinite; /* 呼吸灯表示在线 */
+/* 用伪元素画呼吸点：脚本可直接覆盖 textContent 而不破坏内部节点 */
+.status-badge::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 10px currentColor;
+  animation: pulse 1.6s ease-in-out infinite;
 }
+.status-badge.online { color: var(--green); }
+.status-badge.fallback { color: var(--orange); }
+.status-badge.pending { color: var(--text-sub); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-.clock { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--cyan); }
+.clock { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--cyan); }
 
-/* 主体三栏：左右固定宽度，中间自适应 */
-.main-grid {
-  flex: 1;
+/* 顶部 6 指标卡：单排栅格 + 主次分化。
+   版本卡（第1-4张）降级为紧凑样式，运营卡（第5-6张）跨 2 列放大并加重视觉；
+   统一「标签上行 / 数值下行」两行结构 + 固定高度，6 卡严格等高。 */
+.kpi-strip {
+  flex: none;
   display: grid;
-  grid-template-columns: 340px 1fr 340px;
-  gap: 12px;
-  min-height: 0; /* 允许子元素在网格内收缩，避免内容溢出撑破布局 */
+  /* 8 列：4 张版本卡各 1 列 + 2 张运营卡各 2 列 = 8，仍是一排不跨行 */
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
 }
+.kpi-card {
+  position: relative;
+  grid-column: span 1;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 3px; min-width: 0; min-height: 72px; height: 72px;
+  padding: 8px 12px 16px;
+  background: var(--bg-panel); border: 1px solid var(--line);
+  border-top: 2px solid var(--line);
+}
+/* 第1-4张版本号卡：标签更小更淡、顶边弱化，主动让出视觉权重 */
+.kpi-card:nth-child(-n+4) > span:first-child { font-size: 10px; color: var(--text-faint); white-space: nowrap; }
+.kpi-card b {
+  font-size: 16px; color: var(--cyan); font-weight: 600;
+  font-variant-numeric: tabular-nums; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+/* 第5-6张运营指标卡：跨 2 列更宽、字号放大一档、暖色边框与底纹强调 */
+.kpi-card:nth-child(5), .kpi-card:nth-child(6) {
+  grid-column: span 2;
+  border-top-color: var(--orange);
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.10), var(--bg-panel));
+}
+.kpi-card:nth-child(5) > span:first-child,
+.kpi-card:nth-child(6) > span:first-child { font-size: 12px; color: var(--text-main); font-weight: 600; }
+.kpi-card:nth-child(5) b, .kpi-card:nth-child(6) b { font-size: 24px; font-weight: 700; }
+/* 状态配色：ok=真实数据正常，pending=待上报/不可用，warn=稍后提醒或存在失败。
+   真实状态色优先于强调底纹，避免把待上报误标成健康态。 */
+.kpi-card b.is-ok { color: var(--green); }
+.kpi-card b.is-pending { color: var(--text-sub); }
+.kpi-card b.is-warn { color: var(--orange); }
+/* 小字说明绝对定位：第6卡保留可见说明，但不撑高卡片 */
+.kpi-note {
+  position: absolute; left: 12px; right: 12px; bottom: 3px;
+  font-size: 9px; color: var(--text-sub); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 第2卡跳过徽标：绝对定位到右上角，hidden 切换显示时不影响 6 卡等高 */
+.kpi-card .skip-badge { position: absolute; top: 6px; right: 10px; }
+
+/* 跳过徽标：status=skipped 且 skippedVersion 非空才显示 */
+.skip-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 3px;
+  font-size: 10px; font-weight: 600; white-space: nowrap;
+  color: var(--orange); background: rgba(251, 191, 36, 0.12);
+  border: 1px solid var(--orange);
+}
+
+/* 中部四象限：2×2 栅格；问题4修复——列 55:45（上位机略宽、固件列获得更多间隙），
+   行 1:1（不再上高下低，缓解左上拥挤与右下「待上报」占黄金位的观感失衡）。
+   与日志条按 70%/24% 的 flex-basis + 同等 grow 分配高度，比例随窗口伸缩。 */
+.quad-grid {
+  flex: 1 1 70%;
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  /* 问题1：下限从 260px 降到 200px，为矮窗口留出日志/底栏空间 */
+  min-height: 200px;
+}
+.quad { min-width: 0; min-height: 0; overflow: hidden; }
+.q-win-cloud { border-top-color: var(--cyan); }
+.q-win-client { border-top-color: var(--green); }
+.q-fw-cloud { border-top-color: var(--orange); }
+.q-fw-client { border-top-color: var(--text-sub); }
 
 /* 面板通用样式：半透明深色底 + 细边框 */
 .panel {
   background: var(--bg-panel);
   border: 1px solid var(--line);
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
   overflow: hidden;
 }
-
-/* 面板标题：左侧竖条强调，右侧英文小字 */
 .panel-title {
   display: flex; align-items: center; justify-content: space-between;
-  font-size: 15px; font-weight: 600;
+  font-size: 14px; font-weight: 600;
   padding-left: 10px;
   border-left: 3px solid var(--cyan);
   line-height: 1.2;
+  flex: none;
 }
-.panel-title em { font-style: normal; font-size: 11px; color: var(--text-sub); letter-spacing: 1px; }
-.panel-title.sub { font-size: 13px; border-left-color: var(--orange); margin-top: 6px; }
+.panel-title.sub { font-size: 12px; border-left-color: var(--orange); margin-top: 2px; }
+.quad-source { font-size: 10px; font-weight: 400; color: var(--text-sub); }
 
-/* 左侧统计卡片：2×2 网格 */
-.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.stat-card {
-  position: relative;
-  background: rgba(34, 211, 238, 0.06);
-  border: 1px solid var(--line);
-  padding: 12px;
+/* 象限内紧凑字段条：行距与间距收紧；次字段更小更淡，所有节点与 id 原样保留 */
+.dense-overview {
+  display: flex; flex-wrap: wrap; gap: 2px 10px;
+  font-size: 10px; line-height: 1.35; color: var(--text-sub);
+  flex: none;
 }
-.stat-label { font-size: 12px; color: var(--text-sub); }
-.stat-value { font-size: 30px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.stat-value.cyan { color: var(--cyan); }
-.stat-value.green { color: var(--green); }
-.stat-value.orange { color: var(--orange); }
-.stat-unit { position: absolute; right: 10px; bottom: 12px; font-size: 12px; color: var(--text-sub); }
+.dense-overview > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dense-overview b {
+  color: var(--cyan); font-weight: 600; font-variant-numeric: tabular-nums;
+  margin-left: 3px;
+}
+/* 次级字段（versionCode / schemaVersion / 重复日期）：缩小、变淡，不占据主视觉 */
+.dense-overview .field-secondary,
+.dense-overview .field-secondary b { font-size: 9px; color: var(--text-faint); }
+/* 象限三两组固件版本字段：3 列紧凑排布，重复标签降级为次级，不再各占一行 */
+.fw-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.fw-overview > span { min-width: 0; }
 
-/* 趋势折线图画布 */
-.trend-canvas { width: 100%; height: 150px; display: block; }
-
-/* 分布条形列表 */
-.bar-list { display: flex; flex-direction: column; gap: 8px; }
-.bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.bar-row > span { width: 96px; color: var(--text-sub); }
-.bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
-.bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--orange), #f59e0b);
-  box-shadow: 0 0 8px var(--orange); /* 发光条 */
+/* 表格容器：独立滚动，表头粘性定位 */
+.client-file-wrap, .cloud-table-wrap {
+  border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18);
+  overflow: auto; min-height: 60px;
 }
-.bar-fill.cyan { background: linear-gradient(90deg, var(--cyan), #0ea5e9); box-shadow: 0 0 8px var(--cyan); }
-.bar-row b { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
-
-/* 中栏雷达区：居中放大 */
-.center-panel { align-items: stretch; }
-.radar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-.radar {
-  position: relative;
-  width: min(48vh, 420px);
-  height: min(48vh, 420px);
-  border: 1px solid rgba(34, 211, 238, 0.35);
-  border-radius: 50%;
-  overflow: hidden;
-  background: radial-gradient(circle, rgba(34,211,238,0.08), transparent 70%);
-}
-/* 同心圆环 */
-.radar-ring {
-  position: absolute; top: 50%; left: 50%;
-  border: 1px solid rgba(34, 211, 238, 0.25);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-.radar-ring.r1 { width: 33%; height: 33%; }
-.radar-ring.r2 { width: 66%; height: 66%; }
-.radar-ring.r3 { width: 100%; height: 100%; }
-/* 扫描扇形：绕中心旋转，只改 transform，流畅且低开销 */
-.radar-sweep {
-  position: absolute; top: 50%; left: 50%;
-  width: 50%; height: 50%;
-  transform-origin: 0 0;
-  background: conic-gradient(from 0deg, rgba(34,211,238,0.45), transparent 60deg);
-  animation: sweep 4s linear infinite;
-}
-@keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-.radar-core {
-  position: absolute; top: 50%; left: 50%; width: 8px; height: 8px;
-  background: var(--cyan); border-radius: 50%;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 16px var(--cyan);
-}
-/* 终端节点：由 JS 注入，带闪烁动画 */
-.node {
-  position: absolute; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--green); box-shadow: 0 0 8px var(--green);
-  animation: blink 2s ease-in-out infinite;
-}
-@keyframes blink { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
-.radar-caption { font-size: 12px; color: var(--text-sub); }
-.center-stats { display: flex; gap: 10px; }
-.center-stats > div {
-  flex: 1; text-align: center; padding: 10px 6px;
-  background: rgba(34,211,238,0.06); border: 1px solid var(--line);
-}
-.center-stats span { display: block; font-size: 11px; color: var(--text-sub); margin-bottom: 4px; }
-.center-stats b { font-size: 15px; color: var(--cyan); }
-
-/* 右栏版本卡片 */
-.version-card {
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px; border: 1px solid var(--line);
-  background: rgba(34,211,238,0.05);
-}
-.version-icon {
-  width: 38px; height: 38px; flex: none;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 18px; font-weight: 700; border-radius: 6px;
-}
-.version-icon.win { background: rgba(34,211,238,0.18); color: var(--cyan); }
-.version-icon.mcu { background: rgba(251,191,36,0.18); color: var(--orange); }
-.version-info { flex: 1; min-width: 0; }
-.version-name { font-size: 13px; font-weight: 600; }
-.version-num { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
-.version-num b { color: var(--green); font-size: 14px; }
-.version-meta { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
-
-/* 演示数据角标：附加在面板标题末尾，明确提示该区数据为模拟/演示，避免误导 */
-.demo-tag {
-  font-style: normal; font-size: 10px; font-weight: 500;
-  color: var(--orange); border: 1px solid var(--orange);
-  border-radius: 3px; padding: 0 4px; margin-left: 4px;
-  vertical-align: 1px; letter-spacing: 0;
-}
-
-/* 下发文件清单表格：右栏宽度有限，6 列紧凑排布，超宽由容器横向滚动 */
-.filelist-wrap {
-  max-height: 150px; overflow: auto;
-  border: 1px solid var(--line); background: rgba(0,0,0,0.18);
-}
-.filelist {
+.client-file-wrap { flex: 1 1 auto; }
+.cloud-table-wrap { flex: 1 1 auto; }
+.cloud-table, .client-file-table {
   width: 100%; border-collapse: collapse; font-size: 11px;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.filelist th, .filelist td {
+.compact-table th, .compact-table td {
   padding: 4px 5px; text-align: left;
   border-bottom: 1px solid var(--line);
 }
-/* 表头粘性定位：表格纵向滚动时列名保持可见 */
-.filelist th {
+.compact-table th {
   position: sticky; top: 0; z-index: 1;
   background: rgba(10, 30, 60, 0.96); color: var(--cyan); font-weight: 600;
 }
-.filelist td { color: var(--text-sub); max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
-/* 下发状态徽标：已下发绿色、未下发灰色（仅运营预览） */
+.compact-table td { color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; }
+.table-empty { text-align: center; color: var(--text-sub); padding: 10px 4px; white-space: normal; }
+
+/* 云端文件清单六列：固定布局 + 百分比列宽，窄屏由容器横向滚动 */
+.client-file-table { min-width: 620px; table-layout: fixed; }
+.client-file-table th:nth-child(1), .client-file-table td:nth-child(1) { width: 22%; }
+.client-file-table th:nth-child(2), .client-file-table td:nth-child(2) { width: 10%; }
+.client-file-table th:nth-child(3), .client-file-table td:nth-child(3) { width: 13%; }
+.client-file-table th:nth-child(4), .client-file-table td:nth-child(4) { width: 11%; }
+.client-file-table th:nth-child(5), .client-file-table td:nth-child(5) { width: 12%; }
+.client-file-table th:nth-child(6), .client-file-table td:nth-child(6) { width: 32%; }
+
+/* 客户端文件清单列名不同：给“客户端版本”更多空间容纳“待上报（安卓中转未接入）” */
+.client-state-table { min-width: 680px; }
+.client-state-table th:nth-child(1), .client-state-table td:nth-child(1) { width: 20%; }
+.client-state-table th:nth-child(2), .client-state-table td:nth-child(2) { width: 24%; }
+.client-state-table th:nth-child(3), .client-state-table td:nth-child(3) { width: 12%; }
+.client-state-table th:nth-child(4), .client-state-table td:nth-child(4) { width: 12%; }
+.client-state-table th:nth-child(5), .client-state-table td:nth-child(5) { width: 12%; }
+.client-state-table th:nth-child(6), .client-state-table td:nth-child(6) { width: 20%; }
+
+/* 摘要单元格：等宽字体截断显示，完整摘要放 title 属性 */
+.sha-cell { font-family: Consolas, "Courier New", monospace; font-size: 10px; cursor: help; }
+
+/* 完整性/下发状态徽标：按真实字段切换配色 */
+.integrity-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px;
+  font-weight: 600;
+}
+.integrity-badge.on  { color: var(--green); background: rgba(52, 211, 153, 0.14); border: 1px solid var(--green); }
+.integrity-badge.off { color: var(--orange); background: rgba(251, 191, 36, 0.12); border: 1px solid var(--orange); }
 .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; }
-.badge.on  { color: var(--green); background: rgba(52,211,153,0.14); border: 1px solid var(--green); }
-.badge.off { color: var(--text-sub); background: rgba(138,168,200,0.12); border: 1px solid var(--text-sub); }
-.filelist-empty { text-align: center; color: var(--text-sub); padding: 10px 4px; white-space: normal; }
+.badge.on  { color: var(--green); background: rgba(52, 211, 153, 0.14); border: 1px solid var(--green); }
+.badge.off { color: var(--text-sub); background: rgba(138, 168, 200, 0.12); border: 1px solid var(--text-sub); }
 
 /* 更新说明列表 */
-.changelog { list-style: none; font-size: 12px; color: var(--text-sub); line-height: 1.7; }
+.changelog { list-style: none; font-size: 11px; color: var(--text-sub); line-height: 1.6; flex: none; max-height: 66px; overflow: auto; }
 .changelog li::before { content: "▸ "; color: var(--cyan); }
-.changelog { max-height: 92px; overflow: auto; }
 
-/* 日志框：固定高度，新日志追加在顶部 */
+/* 静态说明区：填补象限留白，只描述真实机制/链路/待上报原因，不含任何运行期数值。
+   柔和边框 + 淡底，随面板高度伸展，让原本的空面板呈现为有内容的说明区，简洁不喧宾夺主。 */
+.note-block {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: rgba(34, 211, 238, 0.04);
+  padding: 6px 9px;
+  overflow: auto;
+}
+.note-list {
+  list-style: none;
+  font-size: 10px;
+  color: var(--text-faint);
+  line-height: 1.55;
+}
+.note-list li::before { content: "· "; color: var(--cyan); }
+.note-list li + li { margin-top: 3px; }
+.fw-intake-note { background: rgba(138, 168, 200, 0.05); }
+
+/* 固件客户端象限：压缩后仍完整显示“待上报”与说明，不伪造数据 */
+.fw-pending {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 50px; flex: none;
+  border: 1px dashed rgba(138, 168, 200, 0.45);
+  color: var(--text-sub); font-size: 12px; letter-spacing: 0.5px;
+  background: rgba(138, 168, 200, 0.05);
+}
+.q-fw-client .dense-overview { gap: 1px 8px; }
+.fw-hint { font-size: 10px; color: var(--text-faint); line-height: 1.4; }
+
+/* 日志区：弹性条（basis 24% + grow/shrink），窗口高时伸展、矮时守住 100px 下限；
+   更矮时由 .dashboard 的 overflow-y:auto 接管滚动，不再硬裁 */
+.log-panel { flex: 1 1 24%; min-height: 100px; }
+.log-split {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
 .log-box {
-  flex: 1; min-height: 90px; overflow: auto;
-  font-size: 11px; line-height: 1.8; color: var(--text-sub);
-  background: rgba(0,0,0,0.25); border: 1px solid var(--line); padding: 8px;
+  flex: 1 1 66%; min-width: 0; min-height: 60px; overflow: auto;
+  font-size: 11px; line-height: 1.75; color: var(--text-sub);
+  background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); padding: 7px 9px;
 }
 .log-box .t { color: var(--cyan); }
 .log-box .ok { color: var(--green); }
 .log-box .info { color: var(--orange); }
 
-/* 底部状态栏 */
+/* 巡检雷达：同心圆 + conic-gradient 扫描扇形为纯 CSS 装饰，不伪造任何终端节点。
+   唯一节点代表本机，亮/暗由 dashboard.js 依真实状态切换。 */
+.patrol-radar {
+  flex: 0 0 34%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* 问题3：间距与内边距收紧，给矮状态下的圆+caption+detail 留出空间 */
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  /* 让雷达按日志面板实际高度缩放，而不是固定视口尺寸 */
+  container-type: size;
+}
+.radar {
+  position: relative;
+  flex: 0 1 auto;
+  /* 回退：不支持容器查询单位时按视口高度取尺寸 */
+  width: clamp(100px, 11vh, 140px);
+  height: clamp(100px, 11vh, 140px);
+  /* 支持 cqh 时按日志面板高度自适应；下限 70px→50px，矮状态不被 overflow 切掉 */
+  width: clamp(50px, 52cqh, 132px);
+  height: clamp(50px, 52cqh, 132px);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.10), rgba(34, 211, 238, 0.02) 60%, transparent 72%);
+  overflow: hidden;
+}
+.radar-ring {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.radar-ring:nth-child(1) { width: 34%; height: 34%; }
+.radar-ring:nth-child(2) { width: 67%; height: 67%; }
+.radar-ring:nth-child(3) { width: 100%; height: 100%; }
+.radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    rgba(34, 211, 238, 0) 0deg,
+    rgba(34, 211, 238, 0) 300deg,
+    rgba(34, 211, 238, 0.18) 340deg,
+    rgba(34, 211, 238, 0.5) 360deg);
+  animation: radarSweep 4s linear infinite;
+}
+@keyframes radarSweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.radar-core {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 8px; height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+/* 本机节点：固定位置，无随机坐标；offline 时由 JS 加 .offline 置暗 */
+.radar-node {
+  position: absolute;
+  top: 38%; left: 62%;
+  width: 6px; height: 6px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+}
+.radar-node.offline {
+  background: var(--text-sub);
+  box-shadow: none;
+  opacity: 0.35;
+}
+.radar-caption {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--cyan);
+  text-align: center;
+}
+.radar-detail {
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text-sub);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 底部状态栏：左侧仓库地址，右侧当前数据源与快照时间 */
 .foot-bar {
-  display: flex; justify-content: space-between;
-  font-size: 12px; color: var(--text-sub);
-  padding: 8px 14px; border: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+  flex: none; font-size: 11px; color: var(--text-sub);
+  padding: 7px 12px; border: 1px solid var(--line);
   background: var(--bg-panel);
+  gap: 12px;
 }
 .foot-bar b { color: var(--cyan); font-weight: 500; }
+#snapshotNote { text-align: right; }
 
-/* 窄屏兜底：三栏改为单列滚动，避免小窗口下内容被挤压 */
-@media (max-width: 1100px) {
+/* 窄屏兜底：指标卡 3/2 列、四象限单列滚动、表格横向滚动避免列被压扁 */
+@media (max-width: 1280px) {
+  .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 断点内重置跨列，6 卡回到 3 列两排，不留空位；字号主次仍由 nth-child 规则保持 */
+  .kpi-card:nth-child(5), .kpi-card:nth-child(6) { grid-column: span 1; }
+}
+@media (max-width: 1000px) {
   html, body { overflow: auto; }
-  .dashboard { height: auto; }
-  .main-grid { grid-template-columns: 1fr; }
+  .dashboard { height: auto; min-height: 100%; }
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quad-grid { grid-template-columns: 1fr; grid-template-rows: none; }
+  .quad { min-height: 320px; }
+  .client-file-wrap, .cloud-table-wrap { overflow-x: auto; }
+  .top-left .subtitle { display: none; }
+  .top-bar { height: auto; min-height: 56px; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+  .log-panel { min-height: 220px; flex: none; }
+  /* 窄屏分栏改为上下堆叠，雷达缩小并保持可见 */
+  .log-split { flex-direction: column; }
+  .log-box { flex: 1 1 auto; min-height: 120px; }
+  .patrol-radar {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 6px 10px;
+    container-type: normal;
+  }
+  .radar { width: 100px; height: 100px; }
+  .radar-caption, .radar-detail { text-align: left; }
+}
+
+/* 矮窗口兜底（宽屏）：日志面板被压到下限（约100px）时，雷达改横向紧凑排布，
+   圆 + caption + detail 同排完整可见，避免竖向堆叠被 patrol-radar 的 overflow:hidden 裁掉。 */
+@media (max-height: 760px) and (min-width: 1001px) {
+  .patrol-radar {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 6px;
+  }
+  .radar {
+    flex: none;
+    width: clamp(38px, 60cqh, 72px);
+    height: clamp(38px, 60cqh, 72px);
+  }
+  .radar-caption, .radar-detail { text-align: left; }
+  .radar-detail { max-width: 62%; }
 }
