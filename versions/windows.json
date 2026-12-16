@@ -1,0 +1,21 @@
+{
+  "product": "Windows OTA 升级助手",
+  "version": "1.1.0",
+  "versionCode": 2,
+  "releaseDate": "2026-12-16",
+  "mandatory": false,
+  "minVersion": "1.0.0",
+  "changelog": [
+    "新增在线检查版本与一键升级功能",
+    "升级过程显示进度与校验结果",
+    "优化版本号显示与界面中文文案",
+    "修复网络超时导致的界面卡死问题"
+  ],
+  "package": {
+    "name": "OTAUpdater-1.1.0.exe",
+    "path": "releases/windows/OTAUpdater-1.1.0.exe",
+    "size": 0,
+    "sha256": ""
+  },
+  "note": "size 与 sha256 在上传真实升级包后回填；演示阶段留空表示跳过校验。"
+}

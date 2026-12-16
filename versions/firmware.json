@@ -1,0 +1,21 @@
+{
+  "product": "N32G457 终端固件",
+  "version": "1.0.1",
+  "versionCode": 2,
+  "releaseDate": "2026-12-16",
+  "mandatory": false,
+  "minVersion": "1.0.0",
+  "chip": "N32G457REL7",
+  "changelog": [
+    "修复串口升级偶发校验失败问题",
+    "优化 IAP 跳转前的关闭中断流程",
+    "新增版本号回读指令"
+  ],
+  "package": {
+    "name": "n32g457_app_1.0.1.bin",
+    "path": "releases/firmware/n32g457_app_1.0.1.bin",
+    "size": 0,
+    "sha256": ""
+  },
+  "note": "固件为二进制 bin，安卓端下载后通过串口分包发送给 N32G457 的 IAP 引导程序。"
+}

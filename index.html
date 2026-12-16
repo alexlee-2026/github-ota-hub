@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<!--
+  模块总览：OTA 升级监控中心大屏主页（部署于 GitHub Pages）。
+
+  设计取舍：
+    1. 纯原生 HTML/CSS/JS，不依赖任何外部 CDN——GitHub Pages 在国内访问时 CDN 可能超时，
+       零依赖可保证外网打开即有内容，不会出现空白页。
+    2. 版本号等动态数据通过 fetch 读取仓库内 versions/*.json，实现"网页更新"与"升级数据"同源：
+       只需在 GitHub 上改 JSON 并提交，大屏显示的版本号随之刷新。
+    3. 所有可见文本均为简体中文，符合交付规范。
+
+  副作用：页面加载时会向 versions/ 目录发起两次只读 GET 请求。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <!-- 移动端与不同分辨率适配：按设备宽度渲染，禁止缩放由用户控制 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OTA 升级监控中心</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 背景层：网格与扫描线，纯 CSS 绘制，不截屏、不依赖图片资源 -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-scan" aria-hidden="true"></div>
+
+  <div class="dashboard">
+    <!-- 顶部标题栏：系统名称、运行状态、实时时钟 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="logo-dot" aria-hidden="true"></span>
+        <h1>OTA 升级监控中心</h1>
+        <span class="subtitle">Windows 上位机 · N32G457 固件 · GitHub 云端托管</span>
+      </div>
+      <div class="top-right">
+        <span class="status-badge"><i class="pulse" aria-hidden="true"></i>系统在线</span>
+        <span id="clock" class="clock">----/--/-- --:--:--</span>
+      </div>
+    </header>
+
+    <!-- 主体三栏布局：左统计 / 中可视化 / 右版本 -->
+    <main class="main-grid">
+      <!-- 左栏：关键指标卡片 -->
+      <aside class="panel left-panel">
+        <div class="panel-title"><span>运行概览</span><em>OVERVIEW</em></div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-label">接入设备总数</div>
+            <div class="stat-value" id="statDevices">128</div>
+            <div class="stat-unit">台</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">在线设备</div>
+            <div class="stat-value cyan" id="statOnline">116</div>
+            <div class="stat-unit">台</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">升级成功率</div>
+            <div class="stat-value green" id="statRate">98.6</div>
+            <div class="stat-unit">%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">今日升级次数</div>
+            <div class="stat-value orange" id="statCount">37</div>
+            <div class="stat-unit">次</div>
+          </div>
+        </div>
+
+        <div class="panel-title sub"><span>升级成功率趋势</span><em>TREND</em></div>
+        <!-- 折线图画布：由 dashboard.js 用 Canvas 2D 绘制 -->
+        <canvas id="trendChart" class="trend-canvas" width="360" height="150"></canvas>
+
+        <div class="panel-title sub"><span>设备分布</span><em>DISTRIBUTION</em></div>
+        <div class="bar-list" id="barList">
+          <div class="bar-row"><span>Windows 上位机</span><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div><b>72</b></div>
+          <div class="bar-row"><span>N32G457 终端</span><div class="bar-track"><div class="bar-fill cyan" style="width:56%"></div></div><b>56</b></div>
+        </div>
+      </aside>
+
+      <!-- 中栏：雷达扫描可视化 -->
+      <section class="panel center-panel">
+        <div class="panel-title"><span>固件分发雷达</span><em>RADAR</em></div>
+        <!-- 雷达：CSS 动画绘制的同心圆 + 扫描扇形，表示对终端的在线巡检 -->
+        <div class="radar-wrap">
+          <div class="radar">
+            <div class="radar-ring r1"></div>
+            <div class="radar-ring r2"></div>
+            <div class="radar-ring r3"></div>
+            <div class="radar-sweep" aria-hidden="true"></div>
+            <div class="radar-core" aria-hidden="true"></div>
+            <!-- 随机分布的"终端节点"，由 JS 生成 -->
+            <div id="radarNodes"></div>
+          </div>
+          <div class="radar-caption">巡检中 · 覆盖全部在线节点</div>
+        </div>
+        <div class="center-stats">
+          <div><span>固件版本</span><b id="midFwVer">v1.0.0</b></div>
+          <div><span>客户端版本</span><b id="midWinVer">1.0.0</b></div>
+          <div><span>云端数据源</span><b>GitHub</b></div>
+        </div>
+      </section>
+
+      <!-- 右栏：版本信息与升级日志 -->
+      <aside class="panel right-panel">
+        <div class="panel-title"><span>版本信息</span><em>VERSIONS</em></div>
+        <!-- Windows 客户端版本卡片：数据来自 versions/windows.json -->
+        <div class="version-card">
+          <div class="version-icon win" aria-hidden="true">W</div>
+          <div class="version-info">
+            <div class="version-name">Windows 升级助手</div>
+            <div class="version-num">当前版本 <b id="winVersion">读取中...</b></div>
+            <div class="version-meta" id="winDate">发布日期 --</div>
+          </div>
+        </div>
+        <!-- 固件版本卡片：数据来自 versions/firmware.json -->
+        <div class="version-card">
+          <div class="version-icon mcu" aria-hidden="true">M</div>
+          <div class="version-info">
+            <div class="version-name">N32G457 固件</div>
+            <div class="version-num">当前版本 <b id="fwVersion">读取中...</b></div>
+            <div class="version-meta" id="fwDate">发布日期 --</div>
+          </div>
+        </div>
+
+        <div class="panel-title sub"><span>更新说明</span><em>CHANGELOG</em></div>
+        <ul class="changelog" id="changelog">
+          <li>正在从云端读取更新说明...</li>
+        </ul>
+
+        <div class="panel-title sub"><span>实时升级日志</span><em>LOG</em></div>
+        <div class="log-box" id="logBox"></div>
+      </aside>
+    </main>
+
+    <!-- 底部状态栏 -->
+    <footer class="foot-bar">
+      <span>数据源：<b>github.com/alexlee-2026/github-ota-hub</b></span>
+      <span>本页面为在线升级演示大屏 · 数据由 GitHub 仓库托管</span>
+    </footer>
+  </div>
+
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
